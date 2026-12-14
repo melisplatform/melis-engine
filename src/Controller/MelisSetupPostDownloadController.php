@@ -86,6 +86,9 @@ class MelisSetupPostDownloadController extends MelisAbstractActionController imp
 
     public function submitAction()
     {
+        // Écrit platform ids, site, domaines. Hors installation : POST + identité exigés (le forward
+        // interne de la Marketplace est porté par un POST authentifié).
+        if ($deny = $this->denySetupOutsideInstall()) { return $deny; }
 
         $success = 1;
         $message = 'tr_install_setup_message_ko';
@@ -211,6 +214,31 @@ class MelisSetupPostDownloadController extends MelisAbstractActionController imp
         );
 
         return new JsonModel($response);
+    }
+
+    /**
+     * Garde des actions de setup — voir MelisSetupController. Installation
+     * en cours (MelisInstaller dans melis.module.load.php) : permis ; sinon POST + identité exigés.
+     */
+    private function denySetupOutsideInstall()
+    {
+        $moduleLoadFile = $_SERVER['DOCUMENT_ROOT'] . '/../config/melis.module.load.php';
+        if (file_exists($moduleLoadFile) && in_array('MelisInstaller', (array) include $moduleLoadFile, true)) {
+            return null; // installation en cours
+        }
+
+        $hasIdentity = false;
+        try {
+            $hasIdentity = $this->getServiceManager()->get('MelisCoreAuth')->hasIdentity();
+        } catch (\Throwable $e) {
+            // service indisponible → refus
+        }
+
+        if (! $this->getRequest()->isPost() || ! $hasIdentity) {
+            return new JsonModel(['success' => 0, 'message' => 'Forbidden', 'errors' => ['setup actions require an authenticated POST outside installation']]);
+        }
+
+        return null;
     }
 
     /**

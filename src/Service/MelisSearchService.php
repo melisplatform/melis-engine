@@ -201,7 +201,10 @@ class MelisSearchService extends MelisServiceManager
         $pageTreeSvc = $this->getServiceManager()->get('MelisEngineTree');
         $xmlContent = '<?xml version="1.0" encoding="UTF-8"?>';
         $xmlContent.= '<document type="MelisSearchResults" author="MelisTechnology" version="2.0">';
-        $xmlContent.= '<searchQuery>'.$searchValue.'</searchQuery>';
+        // `<` et `>` sont retirés de $searchValue plutôt qu'échappés : le plugin consommateur
+        // ré-échappe déjà les `&` du flux entier avant parsing (MelisFrontSearchResultsPlugin), un
+        // &lt; émis ici ressortirait double-encodé.
+        $xmlContent.= '<searchQuery>'.str_replace(['<', '>'], '', (string) $searchValue).'</searchQuery>';
 
         $lastEditedDate = null;
         $pageStatus     = null;
